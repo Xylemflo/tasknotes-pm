@@ -22,12 +22,17 @@
 .tasknotes-pm-gantt-view {
   --tasknotes-pm-gantt-label-width: clamp(150px, 24vw, 280px);
   padding: 18px;
-  overflow: auto;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tasknotes-pm-gantt-toolbar,
 .tasknotes-pm-gantt-controls,
-.tasknotes-pm-gantt-project-heading {
+.tasknotes-pm-gantt-project-label {
   display: flex;
   align-items: center;
 }
@@ -36,23 +41,109 @@
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 18px;
+  flex: 0 0 auto;
 }
 
 .tasknotes-pm-gantt-toolbar h2 { margin: 0; }
-.tasknotes-pm-gantt-controls { display: flex; gap: 8px; }
+.tasknotes-pm-gantt-controls { display: flex; align-items: center; gap: 8px; }
 .tasknotes-pm-gantt-controls select { min-width: min(320px, 55vw); }
 
-.tasknotes-pm-gantt-chart {
-  min-width: 720px;
+.tasknotes-pm-gantt-frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   overflow: hidden;
 }
 
+.tasknotes-pm-gantt-scroll {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.tasknotes-pm-gantt-frame.has-horizontal-scrollbar .tasknotes-pm-gantt-scroll {
+  height: calc(100% - 12px);
+}
+
+.tasknotes-pm-gantt-frame.has-vertical-scrollbar .tasknotes-pm-gantt-scroll {
+  width: calc(100% - 12px);
+}
+
+.tasknotes-pm-gantt-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.tasknotes-pm-gantt-scrollbar {
+  position: absolute;
+  z-index: 8;
+  display: none;
+  background: var(--background-secondary);
+  touch-action: none;
+}
+
+.tasknotes-pm-gantt-scrollbar.is-visible { display: block; }
+
+.tasknotes-pm-gantt-scrollbar.is-horizontal {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 12px;
+}
+
+.tasknotes-pm-gantt-scrollbar.is-vertical {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+}
+
+.tasknotes-pm-gantt-frame.has-vertical-scrollbar .tasknotes-pm-gantt-scrollbar.is-horizontal { right: 12px; }
+.tasknotes-pm-gantt-frame.has-horizontal-scrollbar .tasknotes-pm-gantt-scrollbar.is-vertical { bottom: 12px; }
+
+.tasknotes-pm-gantt-scrollbar-thumb {
+  position: absolute;
+  border-radius: 8px;
+  background: var(--scrollbar-thumb-bg, var(--background-modifier-border));
+  border: 2px solid var(--background-secondary);
+  box-sizing: border-box;
+}
+
+.tasknotes-pm-gantt-scrollbar-thumb:hover,
+.tasknotes-pm-gantt-scrollbar:focus-visible .tasknotes-pm-gantt-scrollbar-thumb {
+  background: var(--scrollbar-thumb-hover-bg, var(--interactive-accent));
+}
+
+.tasknotes-pm-gantt-scrollbar.is-horizontal .tasknotes-pm-gantt-scrollbar-thumb {
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.tasknotes-pm-gantt-scrollbar.is-vertical .tasknotes-pm-gantt-scrollbar-thumb {
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.tasknotes-pm-gantt-chart {
+  position: relative;
+  min-width: 100%;
+  overflow: visible;
+}
+
 .tasknotes-pm-gantt-axis,
-.tasknotes-pm-gantt-row {
+.tasknotes-pm-gantt-row,
+.tasknotes-pm-gantt-project-heading {
   display: grid;
-  grid-template-columns: var(--tasknotes-pm-gantt-label-width) minmax(var(--tasknotes-pm-gantt-timeline-width, 500px), 1fr);
+  grid-template-columns: var(--tasknotes-pm-gantt-label-width) var(--tasknotes-pm-gantt-timeline-width, 500px);
 }
 
 .tasknotes-pm-gantt-axis {
@@ -68,6 +159,18 @@
   padding: 8px 10px;
   border-right: 1px solid var(--background-modifier-border);
 }
+
+.tasknotes-pm-gantt-axis-label,
+.tasknotes-pm-gantt-label,
+.tasknotes-pm-gantt-project-label {
+  position: sticky;
+  left: 0;
+  /* Keep the pinned label column above positioned bars revealed by horizontal scrolling (2026-11-28). */
+  z-index: 10;
+  background: var(--background-primary);
+}
+
+.tasknotes-pm-gantt-axis-label { z-index: 11; }
 
 .tasknotes-pm-gantt-axis-ticks,
 .tasknotes-pm-gantt-track {
@@ -103,13 +206,23 @@
 }
 
 .tasknotes-pm-gantt-project-heading {
-  position: sticky;
-  left: 0;
+  min-height: 38px;
+  background: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.tasknotes-pm-gantt-project-label {
   gap: 8px;
+  min-width: 0;
   padding: 9px 10px;
   font-weight: var(--font-semibold);
   background: var(--background-secondary);
-  border-bottom: 1px solid var(--background-modifier-border);
+  border-right: 1px solid var(--background-modifier-border);
+}
+
+.tasknotes-pm-gantt-project-track {
+  min-width: 0;
+  background: var(--background-secondary);
 }
 
 .tasknotes-pm-gantt-view a.tasknotes-pm-gantt-project-link,
@@ -137,6 +250,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  z-index: 10;
 }
 
 .tasknotes-pm-gantt-label.is-project { font-weight: var(--font-semibold); }
