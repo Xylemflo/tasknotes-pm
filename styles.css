@@ -139,6 +139,17 @@
   overflow: visible;
 }
 
+.tasknotes-pm-gantt-today {
+  position: absolute;
+  z-index: 2;
+  top: 38px;
+  bottom: 0;
+  width: 2px;
+  background: #ffd43b;
+  box-shadow: 0 0 0 1px color-mix(in srgb, #ffd43b 35%, transparent);
+  pointer-events: none;
+}
+
 .tasknotes-pm-gantt-axis,
 .tasknotes-pm-gantt-row,
 .tasknotes-pm-gantt-project-heading {
@@ -254,6 +265,7 @@
 }
 
 .tasknotes-pm-gantt-label.is-project { font-weight: var(--font-semibold); }
+.tasknotes-pm-gantt-label.is-completed { text-decoration: line-through; color: var(--text-muted); }
 
 .tasknotes-pm-gantt-view a.tasknotes-pm-gantt-bar {
   display: block;
@@ -281,6 +293,21 @@
   height: 14px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--tasknotes-pm-project-color) 72%, black);
+}
+
+.tasknotes-pm-gantt-view a.tasknotes-pm-gantt-bar.is-completed {
+  background: var(--background-modifier-border);
+  box-shadow: inset 0 0 0 1px var(--text-faint);
+  filter: none;
+}
+
+.tasknotes-pm-gantt-view a.tasknotes-pm-gantt-bar.is-completed::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  left: 2px;
+  border-top: 1px solid var(--text-muted);
 }
 
 .tasknotes-pm-gantt-empty {

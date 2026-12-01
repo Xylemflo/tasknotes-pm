@@ -116,8 +116,11 @@ export class TasknotesPmGanttView extends ItemView {
     }
 
     const tasks = visible.flatMap((project) => project.tasks);
-    const earliest = Math.min(...tasks.map((task) => task.startMs));
-    const latest = Math.max(...tasks.map((task) => task.endMs));
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayMs = today.getTime();
+    const earliest = Math.min(todayMs, ...tasks.map((task) => task.startMs));
+    const latest = Math.max(todayMs, ...tasks.map((task) => task.endMs));
     const min = this.startOfWeek(earliest);
     const weekCount = Math.max(1, Math.ceil((latest - min) / WEEK_MS));
     const range = weekCount * WEEK_MS;
@@ -152,6 +155,14 @@ export class TasknotesPmGanttView extends ItemView {
       this.createTaskLink(headingLabel, project.path, project.name, "tasknotes-pm-gantt-project-link");
       heading.createDiv({ cls: "tasknotes-pm-gantt-project-track" });
       for (const task of project.tasks) this.drawTask(section, task, min, range);
+    }
+    const todayOffset = todayMs - min;
+    if (todayOffset >= 0 && todayOffset <= range) {
+      const todayLine = document.createElement("div");
+      todayLine.className = "tasknotes-pm-gantt-today";
+      todayLine.setAttribute("aria-label", `Today: ${this.dateText(todayMs)}`);
+      todayLine.style.left = `${labelWidth + (todayOffset / range) * timelineWidth}px`;
+      chart.appendChild(todayLine);
     }
   }
 
@@ -300,13 +311,14 @@ export class TasknotesPmGanttView extends ItemView {
     const label = row.createDiv({ cls: "tasknotes-pm-gantt-label" });
     label.style.paddingInlineStart = `${8 + task.depth * 14}px`;
     if (task.isProject) label.addClass("is-project");
+    if (task.completed) label.addClass("is-completed");
     this.createTaskLink(label, task.path, task.name, "tasknotes-pm-gantt-task-link");
     const track = row.createDiv({ cls: "tasknotes-pm-gantt-track" });
     const bar = this.createTaskLink(
       track,
       task.path,
       "",
-      `tasknotes-pm-gantt-bar${task.isProject ? " is-project" : ""}`,
+      `tasknotes-pm-gantt-bar${task.isProject ? " is-project" : ""}${task.completed ? " is-completed" : ""}`,
     );
     bar.style.left = `${Math.max(0, ((task.startMs - min) / range) * 100)}%`;
     bar.style.width = `${Math.max(0.8, ((task.endMs - task.startMs) / range) * 100)}%`;

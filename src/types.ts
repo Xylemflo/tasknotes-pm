@@ -21,6 +21,7 @@ export type GanttTask = {
   endMs: number;
   color: string;
   isProject: boolean;
+  completed: boolean;
   depth: number;
 };
 

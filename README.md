@@ -35,7 +35,7 @@ After enabling Tasknotes-PM, run **Tasknotes-PM: Update Project Dates** from the
 
 The project-date update can dispatch TaskNotes' built-in **Sync all tasks** action so TaskNotes refreshes Google Calendar events for the vault's open tasks. Startup and post-update syncing can be controlled independently, or **Tasknotes-PM: Sync Open Tasks to Google Calendar** can be run manually.
 
-Run **Tasknotes-PM: Open Gantt View** to open the timeline. Use the selector to show one project or all open projects. Nested tasks are included, parent bars extend through their preserved due dates, each bar uses its persisted project color, and the header is divided into weekly intervals. Select a task name or timeline bar to open its TaskNote.
+Run **Tasknotes-PM: Open Gantt View** to open the timeline. Use the selector to show one project or all open projects. Nested tasks are included, parent bars extend through their preserved due dates, and tasks in each displayed project share its color. Completed tasks appear as neutral bars with strikethrough; a yellow line marks today when it falls within the timeline. The header is divided into weekly intervals. Select a task name or timeline bar to open its TaskNote.
 
 Each run reports scan, prerequisite, date-update, unscheduled, cycle, and error counts. Cyclic or unresolved relationships are left untouched.
 
