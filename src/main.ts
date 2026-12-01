@@ -14,6 +14,7 @@ type TaskState = {
   durationHours: number;
   completionMs: number | null;
   hardDeadlineMs: number | null;
+  isCompleted: boolean;
   isCompletedOrArchived: boolean;
 };
 
@@ -432,7 +433,19 @@ export default class TasknotesPmPlugin extends Plugin {
     const endMs = isProject && childSpans.length
       ? Math.max(state.completionMs, ...childSpans.map((span) => span.end))
       : state.completionMs;
-    rows.push({ path, name: this.taskName(path), startMs, endMs, color: this.projectColorFor(path, rootProjectPath), isProject, depth });
+    rows.push({
+      path,
+      name: this.taskName(path),
+      startMs,
+      endMs,
+      // Every row in one displayed hierarchy uses its root project's color.
+      // Sub-project frontmatter colors remain available in other views, but
+      // cannot make this Gantt hierarchy appear to contain unrelated projects.
+      color: this.projectColorFor(rootProjectPath),
+      isProject,
+      isCompleted: state.isCompleted,
+      depth,
+    });
     const orderedChildren = [...childPaths].sort((left, right) => {
       const leftCompletion = states.get(left)?.completionMs ?? Number.POSITIVE_INFINITY;
       const rightCompletion = states.get(right)?.completionMs ?? Number.POSITIVE_INFINITY;
@@ -489,6 +502,7 @@ export default class TasknotesPmPlugin extends Plugin {
         durationHours: duration.value,
         completionMs: recordedDateStillMatchesDue ? recordedCompletion : dueCompletion,
         hardDeadlineMs: hardDeadline,
+        isCompleted: Boolean(task.completed || completedStatuses.has(task.status ?? "")),
         isCompletedOrArchived: Boolean(task.archived || task.completed || completedStatuses.has(task.status ?? "")),
       });
     }
