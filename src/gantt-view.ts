@@ -5,6 +5,7 @@ import type { GanttProject, GanttTask } from "./types";
 export const GANTT_VIEW_TYPE = "tasknotes-pm-gantt";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
+const CURRENT_DATE_COLOR = "#FFD400";
 
 type GanttScrollbars = {
   horizontal: { track: HTMLElement; thumb: HTMLElement };
@@ -116,13 +117,13 @@ export class TasknotesPmGanttView extends ItemView {
     }
 
     const tasks = visible.flatMap((project) => project.tasks);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayMs = today.getTime();
-    const earliest = Math.min(todayMs, ...tasks.map((task) => task.startMs));
-    const latest = Math.max(todayMs, ...tasks.map((task) => task.endMs));
-    const min = this.startOfWeek(earliest);
-    const weekCount = Math.max(1, Math.ceil((latest - min) / WEEK_MS));
+    const earliest = Math.min(...tasks.map((task) => task.startMs));
+    const latest = Math.max(...tasks.map((task) => task.endMs));
+    const currentDate = new Date();
+    currentDate.setHours(0, 0, 0, 0);
+    const currentDateMs = currentDate.getTime();
+    const min = this.startOfWeek(Math.min(earliest, currentDateMs));
+    const weekCount = Math.max(1, Math.ceil((Math.max(latest, currentDateMs) - min) / WEEK_MS));
     const range = weekCount * WEEK_MS;
     const minLabelWidth = Math.min(80, Math.floor(viewportWidth * 0.35));
     const labelWidth = Math.min(280, Math.max(1, minLabelWidth, Math.round(viewportWidth * 0.24)));
@@ -156,13 +157,19 @@ export class TasknotesPmGanttView extends ItemView {
       heading.createDiv({ cls: "tasknotes-pm-gantt-project-track" });
       for (const task of project.tasks) this.drawTask(section, task, min, range);
     }
-    const todayOffset = todayMs - min;
-    if (todayOffset >= 0 && todayOffset <= range) {
-      const todayLine = document.createElement("div");
-      todayLine.className = "tasknotes-pm-gantt-today";
-      todayLine.setAttribute("aria-label", `Today: ${this.dateText(todayMs)}`);
-      todayLine.style.left = `${labelWidth + (todayOffset / range) * timelineWidth}px`;
-      chart.appendChild(todayLine);
+
+    const axis = chart.querySelector<HTMLElement>(".tasknotes-pm-gantt-axis");
+    if (currentDateMs >= min && currentDateMs <= min + range) {
+      const marker = chart.createDiv({
+        cls: "tasknotes-pm-gantt-current-date-line",
+        attr: {
+          "aria-label": `Current date: ${this.dateText(currentDateMs)}`,
+          title: `Current date: ${this.dateText(currentDateMs)}`,
+        },
+      });
+      marker.style.left = `${labelWidth + ((currentDateMs - min) / range) * timelineWidth}px`;
+      marker.style.top = `${axis?.offsetHeight ?? 0}px`;
+      marker.style.setProperty("--tasknotes-pm-gantt-current-date-color", CURRENT_DATE_COLOR);
     }
   }
 
@@ -308,22 +315,25 @@ export class TasknotesPmGanttView extends ItemView {
 
   private drawTask(section: HTMLElement, task: GanttTask, min: number, range: number): void {
     const row = section.createDiv({ cls: "tasknotes-pm-gantt-row" });
+    row.toggleClass("is-completed", task.isCompleted);
     const label = row.createDiv({ cls: "tasknotes-pm-gantt-label" });
     label.style.paddingInlineStart = `${8 + task.depth * 14}px`;
     if (task.isProject) label.addClass("is-project");
-    if (task.completed) label.addClass("is-completed");
     this.createTaskLink(label, task.path, task.name, "tasknotes-pm-gantt-task-link");
     const track = row.createDiv({ cls: "tasknotes-pm-gantt-track" });
     const bar = this.createTaskLink(
       track,
       task.path,
       "",
-      `tasknotes-pm-gantt-bar${task.isProject ? " is-project" : ""}${task.completed ? " is-completed" : ""}`,
+      `tasknotes-pm-gantt-bar${task.isProject ? " is-project" : ""}${task.isCompleted ? " is-completed" : ""}`,
     );
     bar.style.left = `${Math.max(0, ((task.startMs - min) / range) * 100)}%`;
     bar.style.width = `${Math.max(0.8, ((task.endMs - task.startMs) / range) * 100)}%`;
     bar.style.setProperty("--tasknotes-pm-project-color", task.color);
-    bar.setAttribute("aria-label", `${task.name}: ${this.dateText(task.startMs)} to ${this.dateText(task.endMs)}`);
+    bar.setAttribute(
+      "aria-label",
+      `${task.name}${task.isCompleted ? " (completed)" : ""}: ${this.dateText(task.startMs)} to ${this.dateText(task.endMs)}`,
+    );
     bar.setAttribute("data-tooltip-position", "top");
   }
 
