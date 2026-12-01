@@ -265,10 +265,9 @@
 
 .tasknotes-pm-gantt-label.is-project { font-weight: var(--font-semibold); }
 
-.tasknotes-pm-gantt-row.is-completed .tasknotes-pm-gantt-label a {
+.tasknotes-pm-gantt-view a.tasknotes-pm-gantt-task-link.is-completed {
   color: var(--text-muted);
-  text-decoration: line-through;
-  text-decoration-color: var(--text-muted);
+  text-decoration: line-through solid currentColor !important;
 }
 
 .tasknotes-pm-gantt-view a.tasknotes-pm-gantt-bar {

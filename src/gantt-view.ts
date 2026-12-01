@@ -319,7 +319,8 @@ export class TasknotesPmGanttView extends ItemView {
     const label = row.createDiv({ cls: "tasknotes-pm-gantt-label" });
     label.style.paddingInlineStart = `${8 + task.depth * 14}px`;
     if (task.isProject) label.addClass("is-project");
-    this.createTaskLink(label, task.path, task.name, "tasknotes-pm-gantt-task-link");
+    const taskLink = this.createTaskLink(label, task.path, task.name, "tasknotes-pm-gantt-task-link");
+    if (task.isCompleted) taskLink.addClass("is-completed");
     const track = row.createDiv({ cls: "tasknotes-pm-gantt-track" });
     const bar = this.createTaskLink(
       track,
