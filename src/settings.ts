@@ -1,6 +1,7 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type { SettingDefinition, SettingDefinitionItem } from "obsidian";
 import type TasknotesPmPlugin from "./main";
+import { RELEASE_NOTES } from "./release-notes";
 
 export interface TasknotesPmSettings {
   durationProperty: string;
@@ -99,6 +100,39 @@ export class TasknotesPmSettingTab extends PluginSettingTab {
         await this.plugin.saveSettings();
         this.plugin.refreshProjectCardStyles();
       }));
+
+    this.addReleaseNotes(containerEl);
+  }
+
+  private addReleaseNotes(containerEl: HTMLElement): void {
+    new Setting(containerEl)
+      .setName("Release notes")
+      .setHeading()
+      .setDesc("What changed in Tasknotes-PM. The latest entry is expanded by default.");
+
+    const notes = containerEl.createDiv({ cls: "tasknotes-pm-release-notes" });
+    RELEASE_NOTES.forEach((release, index) => {
+      const entry = notes.createEl("details");
+      entry.open = index === 0;
+      entry.createEl("summary", { text: `v${release.version} · ${release.date}` });
+      const changes = entry.createEl("ul");
+      for (const item of release.items) changes.createEl("li", { text: item });
+    });
+  }
+
+  private releaseNotesDefinition(): SettingDefinitionItem {
+    return {
+      type: "page",
+      name: "Release notes",
+      desc: "Browse Tasknotes-PM changes, including the latest unreleased work.",
+      items: [{
+        type: "group",
+        items: RELEASE_NOTES.map((release) => ({
+          name: `v${release.version} · ${release.date}`,
+          desc: release.items.join(" "),
+        })),
+      }],
+    };
   }
 
   /**
@@ -150,7 +184,7 @@ export class TasknotesPmSettingTab extends PluginSettingTab {
           control: { type: "toggle", key: "highlightProjectCards" },
         },
       ],
-    }];
+    }, this.releaseNotesDefinition()];
   }
 
   getControlValue(key: string): unknown {

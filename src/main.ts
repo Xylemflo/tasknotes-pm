@@ -13,6 +13,7 @@ const DISTINCT_COLOR_SCHEME_VERSION = 2;
 type TaskState = {
   durationHours: number;
   completionMs: number | null;
+  dueMs: number | null;
   hardDeadlineMs: number | null;
   isCompleted: boolean;
   isCompletedOrArchived: boolean;
@@ -31,6 +32,7 @@ type RunSummary = {
   defaultsAdded: number;
   colorsAssigned: number;
   colorsCleared: number;
+  tagsInherited: number;
   parentDurationsChanged: number;
   deadlineWarnings: string[];
   deadlinesMoved: number;
@@ -175,6 +177,7 @@ export default class TasknotesPmPlugin extends Plugin {
     this.updateInProgress = true;
     const summary: RunSummary = {
       scanned: 0, openTasks: 0, dependenciesAdded: 0, datesChanged: 0, defaultsAdded: 0, colorsAssigned: 0, colorsCleared: 0,
+      tagsInherited: 0,
       parentDurationsChanged: 0, deadlinesMoved: 0, deadlineWarnings: [],
       calendarSync: "not-run",
       invalidDurations: [], unscheduled: [], cycles: [], errors: [],
@@ -190,6 +193,7 @@ export default class TasknotesPmPlugin extends Plugin {
       const childrenByParent = await this.loadChildren(api, tasks, summary);
 
       await this.writeDurationDefaults(states, summary);
+      await this.syncChildTags(tasks, childrenByParent, summary);
       await this.syncProjectColors(tasks, childrenByParent, summary);
       await this.ensureParentDependencies(api, childrenByParent, summary);
 
@@ -228,6 +232,7 @@ export default class TasknotesPmPlugin extends Plugin {
       summary.deadlineWarnings.length ? `${summary.deadlineWarnings.length} deadline warning${summary.deadlineWarnings.length === 1 ? "" : "s"}` : "",
       summary.colorsAssigned ? `${summary.colorsAssigned} color${summary.colorsAssigned === 1 ? "" : "s"} assigned` : "",
       summary.colorsCleared ? `${summary.colorsCleared} stale color${summary.colorsCleared === 1 ? "" : "s"} cleared` : "",
+      summary.tagsInherited ? `${summary.tagsInherited} child tag${summary.tagsInherited === 1 ? "" : "s"} inherited` : "",
       summary.calendarSync === "synced" ? "Google Calendar synced" : "",
       summary.calendarSync === "skipped" ? "Google Calendar sync skipped" : "",
       summary.calendarSync === "unavailable" ? "Google Calendar sync unavailable" : "",
@@ -349,7 +354,7 @@ export default class TasknotesPmPlugin extends Plugin {
       const tasks = await api.tasks.list();
       const summary: RunSummary = {
         scanned: tasks.length, openTasks: 0, dependenciesAdded: 0, datesChanged: 0, defaultsAdded: 0,
-        colorsAssigned: 0, colorsCleared: 0, parentDurationsChanged: 0, deadlineWarnings: [], deadlinesMoved: 0,
+        colorsAssigned: 0, colorsCleared: 0, tagsInherited: 0, parentDurationsChanged: 0, deadlineWarnings: [], deadlinesMoved: 0,
         calendarSync: "not-run", invalidDurations: [], unscheduled: [], cycles: [], errors: [],
       };
       const childrenByParent = await this.loadChildren(api, tasks, summary);
@@ -381,6 +386,7 @@ export default class TasknotesPmPlugin extends Plugin {
     const tasks = await api.tasks.list();
     const quietSummary: RunSummary = {
       scanned: tasks.length, openTasks: 0, dependenciesAdded: 0, datesChanged: 0, defaultsAdded: 0, colorsAssigned: 0, colorsCleared: 0,
+      tagsInherited: 0,
       parentDurationsChanged: 0, deadlineWarnings: [], deadlinesMoved: 0, calendarSync: "not-run",
       invalidDurations: [], unscheduled: [], cycles: [], errors: [],
     };
@@ -389,7 +395,14 @@ export default class TasknotesPmPlugin extends Plugin {
     this.updateParentDurationsInMemory(states, childrenByParent, this.recordedCompletions(states));
     const projects: GanttProject[] = [];
 
+    const childPaths = new Set<string>();
+    for (const paths of childrenByParent.values()) {
+      for (const path of paths) childPaths.add(path);
+    }
     for (const [projectPath] of childrenByParent) {
+      // A project nested inside another project belongs to that hierarchy. It
+      // must not start a second, duplicate Gantt section of its own.
+      if (childPaths.has(projectPath)) continue;
       const projectState = states.get(projectPath);
       if (!projectState || projectState.isCompletedOrArchived) continue;
       const rows: GanttTask[] = [];
@@ -444,6 +457,7 @@ export default class TasknotesPmPlugin extends Plugin {
       color: this.projectColorFor(rootProjectPath),
       isProject,
       isCompleted: state.isCompleted,
+      riskStatus: this.ganttRiskStatus(state),
       depth,
     });
     const orderedChildren = [...childPaths].sort((left, right) => {
@@ -501,6 +515,7 @@ export default class TasknotesPmPlugin extends Plugin {
       states.set(task.path, {
         durationHours: duration.value,
         completionMs: recordedDateStillMatchesDue ? recordedCompletion : dueCompletion,
+        dueMs: dueCompletion,
         hardDeadlineMs: hardDeadline,
         isCompleted: Boolean(task.completed || completedStatuses.has(task.status ?? "")),
         isCompletedOrArchived: Boolean(task.archived || task.completed || completedStatuses.has(task.status ?? "")),
@@ -685,6 +700,87 @@ export default class TasknotesPmPlugin extends Plugin {
         }
       }
     }
+  }
+
+  /**
+   * A task's own tags are never removed. Tags from every direct and indirect
+   * parent are added so a nested task retains its full project context in
+   * TaskNotes and other frontmatter-aware tools.
+   */
+  private async syncChildTags(tasks: TaskInfo[], childrenByParent: Map<string, Set<string>>, summary: RunSummary): Promise<void> {
+    const parentsByChild = new Map<string, Set<string>>();
+    for (const [parentPath, childPaths] of childrenByParent) {
+      for (const childPath of childPaths) {
+        const parents = parentsByChild.get(childPath) ?? new Set<string>();
+        parents.add(parentPath);
+        parentsByChild.set(childPath, parents);
+      }
+    }
+
+    const ownTags = new Map(tasks.map((task) => [task.path, this.readTags(this.frontmatterFor(task.path).tags)]));
+    const inheritedTags = new Map<string, string[]>();
+    const resolveTags = (path: string, visiting = new Set<string>()): string[] => {
+      const cached = inheritedTags.get(path);
+      if (cached) return cached;
+      const tags = [...(ownTags.get(path) ?? [])];
+      // A malformed cyclic relationship must not recurse forever; any tags
+      // reachable outside the cycle are still included.
+      if (visiting.has(path)) return tags;
+      const nextVisiting = new Set(visiting);
+      nextVisiting.add(path);
+      for (const parentPath of parentsByChild.get(path) ?? []) {
+        this.mergeTags(tags, resolveTags(parentPath, nextVisiting));
+      }
+      inheritedTags.set(path, tags);
+      return tags;
+    };
+
+    for (const task of tasks) {
+      if (!parentsByChild.has(task.path)) continue;
+      const current = ownTags.get(task.path) ?? [];
+      const required = resolveTags(task.path);
+      if (required.length === current.length) continue;
+      try {
+        await this.app.fileManager.processFrontMatter(this.fileFor(task.path), (frontmatter) => {
+          (frontmatter as Record<string, unknown>).tags = required;
+        });
+        summary.tagsInherited++;
+      } catch (error) {
+        summary.errors.push(`${task.path}: unable to inherit project tags (${this.errorMessage(error)})`);
+      }
+    }
+  }
+
+  private readTags(value: unknown): string[] {
+    const values = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
+    const tags: string[] = [];
+    for (const value of values) {
+      if (typeof value !== "string") continue;
+      for (const part of value.split(",")) {
+        const tag = part.trim().replace(/^#/, "");
+        if (tag) this.mergeTags(tags, [tag]);
+      }
+    }
+    return tags;
+  }
+
+  private mergeTags(target: string[], additions: string[]): void {
+    const existing = new Set(target.map((tag) => tag.toLocaleLowerCase()));
+    for (const tag of additions) {
+      const normalized = tag.toLocaleLowerCase();
+      if (existing.has(normalized)) continue;
+      target.push(tag);
+      existing.add(normalized);
+    }
+  }
+
+  private ganttRiskStatus(state: TaskState): GanttTask["riskStatus"] {
+    if (state.isCompleted || state.dueMs === null) return null;
+    const now = new Date();
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+    if (state.dueMs < today.getTime()) return "overdue";
+    return state.dueMs - now.getTime() < state.durationHours * HOUR_MS ? "at-risk" : null;
   }
 
   private recordedCompletions(states: Map<string, TaskState>): Map<string, number> {
