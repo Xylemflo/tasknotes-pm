@@ -7,8 +7,16 @@ export type ReleaseNote = {
 /** Keep this in the settings bundle so release history is available offline. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.2.9",
+    date: "2026-12-21",
+    items: [
+      "Gantt at-risk and overdue warnings now appear only on relevant child tasks, not calculated parent/project rows.",
+      "Release notes now record the publication date for every release.",
+    ],
+  },
+  {
     version: "0.2.8",
-    date: "Unreleased",
+    date: "2026-12-21",
     items: [
       "Nested projects appear only inside their root project in the Gantt view.",
       "Child tasks inherit every parent and ancestor tag while keeping their own tags.",

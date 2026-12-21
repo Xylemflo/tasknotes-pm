@@ -4,9 +4,10 @@
 
 1. Update `version` in `manifest.json` and `package.json` to the same semantic version.
 2. Add that version and its minimum supported Obsidian version to `versions.json`.
-3. Run `pnpm release:check`.
-4. Test the built plugin in a separate Obsidian test vault with TaskNotes enabled.
-5. Commit the source and the resulting `main.js`.
+3. Add the release entry in `src/release-notes.ts` with the publication date in `YYYY-MM-DD` form. Do not use a placeholder such as `Unreleased`; `pnpm release:check` rejects it.
+4. Run `pnpm release:check`.
+5. Test the built plugin in a separate Obsidian test vault with TaskNotes enabled.
+6. Commit the source and the resulting `main.js`.
 
 ## Publish a GitHub release
 
