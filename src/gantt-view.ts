@@ -321,6 +321,19 @@ export class TasknotesPmGanttView extends ItemView {
     if (task.isProject) label.addClass("is-project");
     const taskLink = this.createTaskLink(label, task.path, task.name, "tasknotes-pm-gantt-task-link");
     if (task.isCompleted) taskLink.addClass("is-completed");
+    if (task.riskStatus) {
+      const warning = label.createSpan({
+        cls: `tasknotes-pm-gantt-risk is-${task.riskStatus}`,
+        attr: {
+          role: "img",
+          "aria-label": task.riskStatus === "overdue" ? "Overdue" : "At risk",
+          title: task.riskStatus === "overdue"
+            ? "Overdue: the due date has passed"
+            : "At risk: the remaining time is shorter than the task duration",
+        },
+      });
+      setIcon(warning, "triangle-alert");
+    }
     const track = row.createDiv({ cls: "tasknotes-pm-gantt-track" });
     const bar = this.createTaskLink(
       track,
@@ -333,7 +346,7 @@ export class TasknotesPmGanttView extends ItemView {
     bar.style.setProperty("--tasknotes-pm-project-color", task.color);
     bar.setAttribute(
       "aria-label",
-      `${task.name}${task.isCompleted ? " (completed)" : ""}: ${this.dateText(task.startMs)} to ${this.dateText(task.endMs)}`,
+      `${task.name}${task.isCompleted ? " (completed)" : ""}${task.riskStatus ? ` (${task.riskStatus === "overdue" ? "overdue" : "at risk"})` : ""}: ${this.dateText(task.startMs)} to ${this.dateText(task.endMs)}`,
     );
     bar.setAttribute("data-tooltip-position", "top");
   }

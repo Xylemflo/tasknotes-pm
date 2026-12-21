@@ -22,6 +22,7 @@ export type GanttTask = {
   color: string;
   isProject: boolean;
   isCompleted: boolean;
+  riskStatus: "at-risk" | "overdue" | null;
   depth: number;
 };
 
