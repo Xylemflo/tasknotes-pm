@@ -457,7 +457,10 @@ export default class TasknotesPmPlugin extends Plugin {
       color: this.projectColorFor(rootProjectPath),
       isProject,
       isCompleted: state.isCompleted,
-      riskStatus: this.ganttRiskStatus(state),
+      // Parent/project dates are calculated from their children. Alerting on
+      // those rollups would duplicate child alerts and make active projects
+      // look perpetually at risk, so only leaf tasks receive a warning.
+      riskStatus: isProject ? null : this.ganttRiskStatus(state),
       depth,
     });
     const orderedChildren = [...childPaths].sort((left, right) => {
