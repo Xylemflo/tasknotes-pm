@@ -54,7 +54,6 @@ export class TasknotesPmSettingTab extends PluginSettingTab {
     this.addTextSetting(containerEl, "Hard deadline property", "A date in this frontmatter property schedules children backward from the parent deadline.", "hardDeadlineProperty");
     this.addTextSetting(containerEl, "Project color property", "A persisted hex color shared by each project and its direct children.", "projectColorProperty");
     this.addNumberSetting(containerEl, "Default duration", "Hours used when no valid duration exists.", "defaultDurationHours");
-    this.addNumberSetting(containerEl, "Dependency gap", "Hours between a predecessor finishing and a successor starting.", "dependencyGapHours");
 
     new Setting(containerEl)
       .setName("Hard deadline conflict")
@@ -150,7 +149,6 @@ export class TasknotesPmSettingTab extends PluginSettingTab {
         this.textDefinition("hardDeadlineProperty", "Hard deadline property", "A date in this frontmatter property schedules children backward from the parent deadline."),
         this.textDefinition("projectColorProperty", "Project color property", "A persisted hex color shared by each project and its direct children."),
         this.numberDefinition("defaultDurationHours", "Default duration", "Hours used when no valid duration exists."),
-        this.numberDefinition("dependencyGapHours", "Dependency gap", "Hours between a predecessor finishing and a successor starting."),
         {
           name: "Hard deadline conflict",
           desc: "Choose what happens when backward scheduling would begin before today.",

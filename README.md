@@ -23,7 +23,7 @@ Tasknotes-PM works entirely within the active vault. It does not make network re
 - Existing child dates that already fit the backward schedule are preserved.
 - If the required work begins before today, the plugin warns and follows the configured policy: honor the deadline and allow overdue tasks, or move the deadline and parent due date forward.
 - A normal finish-to-start successor is scheduled after the latest predecessor due date, plus a 24-hour gap and the successor duration.
-- Ordinary dependency calculations remain extend-only. Fully scheduled active-child rollups are exact and may move a parent earlier or later. Hard deadlines remain authoritative.
+- Ordinary dependency calculations remain extend-only. Fully scheduled active-child rollups are exact and may move a parent earlier or later. Hard deadlines remain authoritative unless a finish-to-start blocker requires a later date.
 - Exact calculated times are retained in `tasknotesPmCompletion`; TaskNotes receives a date-only `due` value for normal display.
 - Project cards and their children retain their persisted exact hex colors in TaskNotes Kanban and Tasknotes-PM Gantt views. The first ten colors use the approved categorical palette; later colors maximize perceptual distance from all colors already in use.
 - Children inherit every parent and ancestor `tags` value while retaining their own tags.
@@ -36,7 +36,9 @@ After enabling Tasknotes-PM, run **Tasknotes-PM: Update Project Dates** from the
 
 The project-date update can dispatch TaskNotes' built-in **Sync all tasks** action so TaskNotes refreshes Google Calendar events for the vault's open tasks. Startup and post-update syncing can be controlled independently, or **Tasknotes-PM: Sync Open Tasks to Google Calendar** can be run manually.
 
-Run **Tasknotes-PM: Open Gantt View** to open the timeline. Use the selector to show one root project or all open root projects. Nested projects and tasks appear inside their root hierarchy, parent bars extend through their preserved due dates, and tasks in each displayed project share its color. Completed tasks appear as neutral bars with strikethrough; a yellow line marks today when it falls within the timeline. An incomplete task displays a yellow triangle when its remaining time is shorter than its duration, or a red triangle when its due date has passed. The header is divided into weekly intervals. Select a task name or timeline bar to open its TaskNote.
+Run **Tasknotes-PM: Open Gantt View** to open the timeline. Use the selector to show one root project or all open root projects. Nested projects and tasks appear inside their root hierarchy, parent bars extend through their preserved due dates, and tasks in each displayed project share its color. Completed tasks appear as neutral bars with strikethrough; a yellow line marks today when it falls within the timeline. An incomplete child task, including a nested parent, displays a yellow triangle when its remaining time is shorter than its duration, or a red triangle when its due date has passed. The header is divided into weekly intervals. Select a task name or timeline bar to open its TaskNote.
+
+Run **Tasknotes-PM: Open Project Summary Report** for a pie chart and four columns. The report includes project roots and their descendants, with each task listed once. Closed and archived tasks are excluded from the columns and chart percentages. Closed subtasks still count when determining whether an open parent belongs under Subtasks complete. For open tasks, Overdue takes precedence over Subtasks complete, which takes precedence over At risk. Tasks without due dates appear under On time and are labeled accordingly. Refresh rereads the vault.
 
 Each run reports scan, prerequisite, date-update, unscheduled, cycle, and error counts. Cyclic or unresolved relationships are left untouched.
 

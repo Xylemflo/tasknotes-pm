@@ -7,6 +7,15 @@ export type ReleaseNote = {
 /** Keep this in the settings bundle so release history is available offline. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.2.10",
+    date: "2027-01-01",
+    items: [
+      "Restores risk warnings for nested parents that are also child tasks.",
+      "Enforces the one-day finish-to-start gap plus successor duration while preserving compliant due dates.",
+      "Adds a Project Summary Report with a larger category chart and matching column headings, excluding closed and archived tasks.",
+    ],
+  },
+  {
     version: "0.2.9",
     date: "2026-12-21",
     items: [

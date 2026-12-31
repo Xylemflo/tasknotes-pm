@@ -2,6 +2,8 @@ import { Notice, Plugin, TFile, normalizePath } from "obsidian";
 import { GANTT_VIEW_TYPE, TasknotesPmGanttView } from "./gantt-view";
 import { APPROVED_PROJECT_COLORS, buildDistinctProjectPalette, nextDistinctProjectColor, normalizeProjectColor } from "./project-colors";
 import { resolveOrdinaryCompletion } from "./scheduling";
+import { classifyProjectTask, minimumBlockedDue, type SummaryCategory } from "./project-summary";
+import { SUMMARY_VIEW_TYPE, ProjectSummaryView } from "./summary-view";
 import { DEFAULT_SETTINGS, TasknotesPmSettingTab, type TasknotesPmSettings } from "./settings";
 import type { GanttProject, GanttTask, MutationContext, ResolvedDependency, TaskInfo, TaskNotesApi, TaskNotesPlugin } from "./types";
 
@@ -86,6 +88,13 @@ export default class TasknotesPmPlugin extends Plugin {
       id: "open-gantt-view",
       name: "Open Gantt View",
       callback: () => void this.openGanttView(),
+    });
+
+    this.registerView(SUMMARY_VIEW_TYPE, (leaf) => new ProjectSummaryView(leaf, this));
+    this.addCommand({
+      id: "open-project-summary",
+      name: "Open Project Summary Report",
+      callback: () => void this.openProjectSummary(),
     });
 
     this.installKanbanObserver();
@@ -379,6 +388,54 @@ export default class TasknotesPmPlugin extends Plugin {
     await this.app.workspace.revealLeaf(leaf);
   }
 
+  async openProjectSummary(): Promise<void> {
+    const leaf = this.app.workspace.getLeaf("tab");
+    await leaf.setViewState({ type: SUMMARY_VIEW_TYPE, active: true });
+    await this.app.workspace.revealLeaf(leaf);
+  }
+
+  async getProjectSummary(): Promise<Array<{ path: string; name: string; category: SummaryCategory; detail: string }>> {
+    const api = await this.getTaskNotesApi();
+    if (!api) throw new Error("TaskNotes runtime API v1 is unavailable");
+    await api.lifecycle.ready();
+    const tasks = await api.tasks.list();
+    const summary: RunSummary = {
+      scanned: tasks.length, openTasks: 0, dependenciesAdded: 0, datesChanged: 0, defaultsAdded: 0,
+      colorsAssigned: 0, colorsCleared: 0, tagsInherited: 0, parentDurationsChanged: 0,
+      deadlineWarnings: [], deadlinesMoved: 0, calendarSync: "not-run",
+      invalidDurations: [], unscheduled: [], cycles: [], errors: [],
+    };
+    const states = await this.createTaskStates(tasks, summary, this.completedStatuses(api));
+    const children = await this.loadChildren(api, tasks, summary);
+    if (summary.errors.length) throw new Error(summary.errors.join("; "));
+    const members = new Set<string>();
+    for (const [parent, paths] of children) {
+      members.add(parent);
+      for (const path of paths) members.add(path);
+    }
+    const now = new Date();
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+    const rows: Array<{ path: string; name: string; category: SummaryCategory; detail: string }> = [];
+    for (const path of members) {
+      const state = states.get(path);
+      if (!state || state.isCompletedOrArchived) continue;
+      const childStates = [...(children.get(path) ?? [])].map(child => states.get(child));
+      // An unresolved child must never count as completed.
+      const category = classifyProjectTask({
+        dueMs: state.dueMs, durationHours: state.durationHours,
+        children: childStates.map(child => ({ completed: child?.isCompleted === true })),
+      }, now.getTime(), today.getTime());
+      rows.push({ path, name: this.taskName(path), category,
+        detail: state.dueMs === null ? "No due date" : `Due ${this.formatDueDate(state.dueMs)}` });
+    }
+    return rows.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+  }
+
+  openSummaryTask(path: string): void {
+    void this.app.workspace.openLinkText(path, "", false);
+  }
+
   async getGanttProjects(): Promise<GanttProject[]> {
     const api = await this.getTaskNotesApi();
     if (!api) throw new Error("TaskNotes runtime API v1 is unavailable");
@@ -457,10 +514,9 @@ export default class TasknotesPmPlugin extends Plugin {
       color: this.projectColorFor(rootProjectPath),
       isProject,
       isCompleted: state.isCompleted,
-      // Parent/project dates are calculated from their children. Alerting on
-      // those rollups would duplicate child alerts and make active projects
-      // look perpetually at risk, so only leaf tasks receive a warning.
-      riskStatus: isProject ? null : this.ganttRiskStatus(state),
+      // Root projects are rollups. Nested projects are also child tasks
+      // and must receive the same warnings as other child tasks.
+      riskStatus: isProject && depth === 0 ? null : this.ganttRiskStatus(state),
       depth,
     });
     const orderedChildren = [...childPaths].sort((left, right) => {
@@ -990,6 +1046,7 @@ export default class TasknotesPmPlugin extends Plugin {
         else unresolvedActiveChild = true;
       }
 
+      let blockedMinimum: number | null = null;
       for (const dependency of dependencies.get(path) ?? []) {
         // Use every current child path here, not only active children. Otherwise
         // a completed child would re-enter the date calculation as a dependency.
@@ -997,7 +1054,9 @@ export default class TasknotesPmPlugin extends Plugin {
         if (dependency.dependency.reltype && dependency.dependency.reltype !== "FINISHTOSTART") continue;
         const predecessorCompletion = visit(dependency.path);
         if (predecessorCompletion !== null) {
-          candidates.push(predecessorCompletion + (this.settings.dependencyGapHours + state.durationHours) * HOUR_MS);
+          const minimum = minimumBlockedDue(predecessorCompletion, state.durationHours);
+          blockedMinimum = blockedMinimum === null ? minimum : Math.max(blockedMinimum, minimum);
+          candidates.push(minimum);
         }
       }
 
@@ -1017,6 +1076,13 @@ export default class TasknotesPmPlugin extends Plugin {
         activeChildCount: activeChildPaths.size,
         hasUnresolvedActiveChild: unresolvedActiveChild,
       });
+      // A hard deadline or exact project rollup must still respect blockers.
+      // Preserve an already compliant due date when calculating a blocked task.
+      if (blockedMinimum !== null) {
+        completion = state.completionMs !== null && state.completionMs >= blockedMinimum
+          ? state.completionMs
+          : Math.max(completion ?? blockedMinimum, blockedMinimum);
+      }
       result.set(path, completion ?? NaN);
       if ((completion === null && (activeChildPaths.size || (dependencies.get(path)?.length ?? 0) > 0)) || unresolvedActiveChild) {
         if (!summary.unscheduled.includes(path)) summary.unscheduled.push(path);

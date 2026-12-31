@@ -362,3 +362,14 @@
     min-width: 0;
   }
 }
+
+.tasknotes-pm-summary-header, .tasknotes-pm-summary-chart { display: flex; align-items: center; gap: 16px; }
+.tasknotes-pm-summary-header { justify-content: space-between; }
+.tasknotes-pm-summary-chart { margin: 16px 0 24px; flex-wrap: wrap; }
+.tasknotes-pm-summary-pie { width: min(260px, 65vw); aspect-ratio: 1; flex: 0 0 auto; border-radius: 50%; }
+.tasknotes-pm-summary-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; }
+.tasknotes-pm-summary-columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tasknotes-pm-summary-task { padding: 6px 0; border-bottom: 1px solid var(--background-modifier-border); overflow-wrap: anywhere; }
+.tasknotes-pm-summary-task small { display: block; color: var(--text-muted); }
+@media (max-width: 700px) { .tasknotes-pm-summary-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .tasknotes-pm-summary-columns { grid-template-columns: 1fr; } }
